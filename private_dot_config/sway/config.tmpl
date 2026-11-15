@@ -17,6 +17,17 @@ exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CU
 
 exec hash dbus-update-activation-environment 2>/dev/null && \
         dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway
+{{- if ne .chezmoi.hostname "baxter" }}
+
+# Sway does not activate graphical-session.target, so XDG autostart entries
+# (/etc/xdg/autostart, ~/.config/autostart) never run. sway-session.target
+# binds graphical-session.target and pulls in xdg-desktop-autostart.target.
+# Import the environment first, so autostart apps can find the display.
+exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP && \
+        systemctl --user start sway-session.target
+# Stop the session target (and the autostart apps) when sway exits.
+exec swaymsg -t subscribe '["shutdown"]' && systemctl --user stop sway-session.target
+{{- end }}
 
 set $mod Mod4
 {{- if eq .chezmoi.hostname "donatello" }}
@@ -65,11 +76,15 @@ bindsym $mod+Shift+S exec --no-startup-id grim -g "$(slurp)" - | wl-copy
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
+{{- if eq .chezmoi.hostname "baxter" }}
 exec --no-startup-id nm-applet
 
 # Start the git-annex assistant in every repo listed in
-# ~/.config/git-annex/autostart (sway doesn't run XDG autostart entries).
+# ~/.config/git-annex/autostart.
 exec --no-startup-id git annex assistant --autostart
+{{- end }}
+# On hosts other than baxter, nm-applet and the git-annex assistant start from
+# their XDG autostart entries through sway-session.target (top of this file).
 
 # Use wpctl to adjust volume in WirePlumber/PipeWire.
 #set $refresh_i3status pkill -RTMIN+10 i3blocks

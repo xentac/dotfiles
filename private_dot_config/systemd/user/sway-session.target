@@ -1,0 +1,9 @@
+# Started from the sway config. graphical-session.target refuses a manual
+# start, so this target binds it and pulls in the XDG autostart entries.
+[Unit]
+Description=sway session
+Documentation=man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target xdg-desktop-autostart.target
+After=graphical-session-pre.target
+Before=xdg-desktop-autostart.target
