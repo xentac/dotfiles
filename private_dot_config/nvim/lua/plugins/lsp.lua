@@ -35,12 +35,27 @@ if on_nixos then
   servers.nil_ls = { mason = false }
   -- Markdown; Mason's .NET build aborts on NixOS (missing libicu)
   servers.marksman = { mason = false }
+  servers.ansiblels = { mason = false }
 end
 
+-- Mason tools that come from development.nix instead. Mason builds Python
+-- tools as a venv on the system python3, so a NixOS Python upgrade breaks them.
+local nix_tools = on_nixos and { ["ansible-lint"] = true } or {}
+
 return {
-  "neovim/nvim-lspconfig",
-  opts = {
-    inlay_hints = { enabled = false },
-    servers = servers,
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      inlay_hints = { enabled = false },
+      servers = servers,
+    },
+  },
+  {
+    "mason-org/mason.nvim",
+    opts = function(_, opts)
+      opts.ensure_installed = vim.tbl_filter(function(tool)
+        return not nix_tools[tool]
+      end, opts.ensure_installed or {})
+    end,
   },
 }
