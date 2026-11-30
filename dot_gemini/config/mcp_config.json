@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "grafana-alba": {
+      "command": "mcp-grafana-alba"
+    },
+    "nixos": {
+      "command": "mcp-nixos"
+    }
+  }
+}
