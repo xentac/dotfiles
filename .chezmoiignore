@@ -6,3 +6,7 @@ README
 .config/i3
 coding/i3blocks-contrib
 {{ end -}}
+{{ if eq .chezmoi.hostname "hetzner-agent" -}}
+# Skip claude settings on the agent host
+.claude/settings.json
+{{ end -}}
