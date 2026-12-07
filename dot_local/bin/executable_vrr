@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Run a command with adaptive sync (VRR) on, and turn it off again when the
+# command exits. VRR on the desktop makes the cursor lag, so it stays off
+# outside games.
+#
+# Steam launch option (~/.local/bin is not on Steam's PATH):
+#   /home/xentac/.local/bin/vrr mangohud gamemoderun %command%
+#
+# If the screen freezes after VRR turns off, power-cycle the output:
+#   swaymsg output eDP-1 power off; sleep 2; swaymsg output eDP-1 power on
+set -u
+
+output=eDP-1
+
+vrr_off() { swaymsg -q output "$output" adaptive_sync off; }
+
+swaymsg -q output "$output" adaptive_sync on || echo "vrr: could not turn on adaptive sync" >&2
+trap vrr_off EXIT
+
+"$@" &
+child=$!
+# Pass a stop signal on to the game. wait then returns early, so keep
+# waiting until the game really exits, and then the EXIT trap runs.
+trap 'kill -TERM "$child" 2>/dev/null' TERM INT HUP
+wait "$child"
+status=$?
+while kill -0 "$child" 2>/dev/null; do wait "$child"; status=$?; done
+exit "$status"
