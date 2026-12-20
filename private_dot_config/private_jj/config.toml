@@ -12,5 +12,12 @@ default-command = "stlog"
 "diff removed token" = { fg = "bright red", bg = "#400000", underline = false }
 "diff added token" = { fg = "bright green", bg = "#003000", underline = false }
 
+[revset-aliases]
+# Unmerged changes with something in them: the work in flight.
+"inflight" = "mutable() ~ empty()"
+
 [aliases]
 stlog = ["util", "exec", "--", "sh", "-c", "jj status && jj log"]
+inflight = ["log", "-r", "inflight"]
+# Forget finished workspaces and delete their folders (see jj-ws-done -h).
+ws-done = ["util", "exec", "--", "jj-ws-done"]
