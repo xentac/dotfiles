@@ -409,6 +409,16 @@ bindsym $mod+semicolon exec /home/xentac/.local/bin/obsidian-quick-note
 assign [instance="^crx_nckgahadagoaajjgafhacjanaoiihapd$"] workspace number $ws10
 assign [app_id="^(signal|slack|discord)$"] workspace number $ws10
 
+# Browsers that Hermes agents drive open on their own workspace and never
+# take focus. Each Hermes profile sets --class=hermes-browser-<profile> in
+# browser.chromium_args. Started from Hermes they are XWayland windows
+# (class), started from a terminal they can be Wayland ones (app_id).
+assign [class="^hermes-browser"] workspace agent
+no_focus [class="^hermes-browser"]
+assign [app_id="^hermes-browser"] workspace agent
+no_focus [app_id="^hermes-browser"]
+bindsym $mod+b workspace agent
+
 # Jump straight to a chat app inside the tabbed chat workspace
 bindsym $mod+Ctrl+s [app_id="signal"] focus
 bindsym $mod+Ctrl+d [app_id="discord"] focus
