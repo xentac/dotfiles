@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # jj-ws-done: forget finished jj workspaces and delete their folders.
 #
-# Agents create a workspace per parallel task (../<repo>-<name>), but the
+# Agents create a workspace per parallel task (../.workspaces/<repo>-<name>,
+# or the older ../<repo>-<name>), but the
 # Hermes guard blocks a bare `rm -rf` when nobody is around to approve it, so
 # the folders pile up. This does the removal with checks instead:
 #
 #   - never touches the default workspace;
 #   - snapshots the workspace first, so its edits are kept in the repo as a
 #     change (forgetting a workspace never deletes commits);
-#   - only deletes a folder that sits next to the default workspace and is
-#     named <repo>-*, unless --force;
+#   - only deletes a folder named <repo>-* that sits next to the default
+#     workspace or in the hidden .workspaces/ folder beside it, unless --force;
 #   - refuses while any process has its cwd inside the folder (a live agent or
 #     shell), unless --force.
 #
@@ -26,7 +27,7 @@ for arg in "$@"; do
     -n|--dry-run) dry=1 ;;
     --force) force=1 ;;
     --idle) idle=1 ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "jj-ws-done: unknown option $arg" >&2; exit 2 ;;
     *) names+=("$arg") ;;
   esac
@@ -66,9 +67,10 @@ for name in "${names[@]}"; do
   echo "$name -> $path"
 
   if [[ -d $path ]]; then
-    if [[ $(dirname "$path") != "$parent" || $(basename "$path") != "$base"-* ]] \
-        && (( !force )); then
-      echo "  refuse: not a $parent/$base-* folder (use --force)"; status=1
+    where=$(dirname "$path")
+    if [[ ( $where != "$parent" && $where != "$parent/.workspaces" ) \
+          || $(basename "$path") != "$base"-* ]] && (( !force )); then
+      echo "  refuse: not a $parent/[.workspaces/]$base-* folder (use --force)"; status=1
       continue
     fi
     pids=$(live_in "$path" | tr '\n' ' ')
