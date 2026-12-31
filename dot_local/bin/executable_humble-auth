@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Log humble-cli in with the Humble Bundle session from Firefox.
+
+Usage: humble-auth
+
+Humble's login cookie (ory_session_<suffix>) lasts only as long as the
+browser session, so Firefox never writes it to cookies.sqlite. It is in the
+session-restore file instead, which Firefox rewrites every 15 seconds or so
+while it runs. The _simpleauth_sess cookie in cookies.sqlite is left over
+from Humble's old site and no longer works.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+FIREFOX_DIRS = [".config/mozilla/firefox", ".mozilla/firefox"]
+# The first exists while Firefox runs, the second after it has quit.
+SESSION_FILES = ["sessionstore-backups/recovery.jsonlz4", "sessionstore.jsonlz4"]
+MAGIC = b"mozLz40\0"
+
+
+def lz4_block(src):
+    """Decompress one LZ4 block (Python has no LZ4 in its standard library)."""
+    out = bytearray()
+    i = 0
+
+    def length(n):
+        nonlocal i
+        if n == 15:
+            while True:
+                byte = src[i]
+                i += 1
+                n += byte
+                if byte != 255:
+                    break
+        return n
+
+    while i < len(src):
+        token = src[i]
+        i += 1
+        n = length(token >> 4)
+        out += src[i : i + n]
+        i += n
+        if i >= len(src):  # the last sequence has no match part
+            break
+        offset = src[i] | src[i + 1] << 8
+        i += 2
+        n = length(token & 15) + 4
+        start = len(out) - offset
+        chunk = out[start : start + n]
+        # A match may overlap its own output, which repeats the chunk.
+        out += (chunk * (n // len(chunk) + 1))[:n]
+    return bytes(out)
+
+
+def session_cookies(path):
+    raw = path.read_bytes()
+    if not raw.startswith(MAGIC):
+        sys.exit(f"humble-auth: {path} is not in the format this script knows")
+    # The magic is followed by the uncompressed size in 4 bytes.
+    return json.loads(lz4_block(raw[len(MAGIC) + 4 :])).get("cookies", [])
+
+
+def find_cookie():
+    """Return the login cookie as name=value, from the newest session file."""
+    files = [
+        path
+        for base in FIREFOX_DIRS
+        for name in SESSION_FILES
+        for path in (Path.home() / base).glob(f"*/{name}")
+    ]
+    for path in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True):
+        for cookie in session_cookies(path):
+            host = cookie["host"].lstrip(".")
+            if host == "humblebundle.com" and cookie["name"].startswith("ory_session_"):
+                return f"{cookie['name']}={cookie['value']}"
+    return None
+
+
+def main():
+    if len(sys.argv) > 1:
+        print(__doc__.strip())
+        return
+    cookie = find_cookie()
+    if cookie is None:
+        sys.exit(
+            "humble-auth: no Humble Bundle login in Firefox. Log in at\n"
+            "https://www.humblebundle.com, wait 15 seconds, and try again."
+        )
+    if subprocess.run(["humble-cli", "auth", cookie]).returncode:
+        sys.exit("humble-auth: humble-cli auth failed")
+    check = subprocess.run(
+        ["humble-cli", "list", "--field", "key"], capture_output=True, text=True
+    )
+    if check.returncode:
+        reason = (check.stderr.strip().splitlines() or ["no error message"])[-1]
+        sys.exit(
+            f"humble-auth: saved the cookie, but it does not work:\n  {reason}\n"
+            "Log in to Humble Bundle again in Firefox, and try again."
+        )
+    print(f"humble-cli is logged in: {len(check.stdout.splitlines())} bundles")
+
+
+if __name__ == "__main__":
+    main()
