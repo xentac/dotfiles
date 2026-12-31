@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# jj-pr-fetch: fetch GitHub pull request heads into a jj repo as N@pr.
+#
+# jj git fetch only fetches branches and tags (refs/heads/, refs/tags/), and
+# GitHub keeps each pull request head at refs/pull/N/head, so jj cannot fetch
+# it (jj-vcs/jj#4388). This lets git do that one fetch into
+# refs/remotes/pr/N, and jj imports it as the remote bookmark N@pr. No `pr`
+# remote is needed, and a later `jj git fetch` leaves N@pr alone. N@pr is
+# untracked, so jj treats the contributor's commits as immutable.
+#
+# Fetching again moves N@pr to the new head. A merge that names the old head
+# as a parent does not follow; rebase it onto N@pr again.
+#
+# Usage:
+#   jj-pr-fetch [--remote NAME] N...   # remote defaults to upstream, then origin
+#   jj pr-fetch ...                    # same, through the jj alias
+set -euo pipefail
+
+remote="" prs=()
+while (( $# )); do
+  case "$1" in
+    --remote) remote=${2:?--remote needs a name}; shift ;;
+    --remote=*) remote=${1#--remote=} ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "jj-pr-fetch: unknown option $1" >&2; exit 2 ;;
+    *) [[ $1 =~ ^[0-9]+$ ]] || { echo "jj-pr-fetch: not a PR number: $1" >&2; exit 2; }
+       prs+=("$1") ;;
+  esac
+  shift
+done
+(( ${#prs[@]} )) || { echo "usage: jj-pr-fetch [--remote NAME] N..." >&2; exit 2; }
+
+git_dir=$(jj git root) || exit 2
+remotes=$(git --git-dir="$git_dir" remote)
+if [[ -z $remote ]]; then
+  for r in upstream origin; do
+    grep -qx "$r" <<<"$remotes" && { remote=$r; break; }
+  done
+  [[ -n $remote ]] || { echo "jj-pr-fetch: no upstream or origin remote; pass --remote" >&2; exit 2; }
+fi
+
+refspecs=()
+for n in "${prs[@]}"; do refspecs+=("+refs/pull/$n/head:refs/remotes/pr/$n"); done
+git --no-pager --git-dir="$git_dir" fetch --no-tags "$remote" "${refspecs[@]}"
+jj --quiet git import
+
+for n in "${prs[@]}"; do
+  jj log --no-graph --ignore-working-copy -r "$n@pr" \
+    -T '"'"$n"'@pr: " ++ commit_id.short() ++ " " ++ description.first_line() ++ "\n"'
+done

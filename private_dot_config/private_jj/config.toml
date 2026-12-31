@@ -21,3 +21,5 @@ stlog = ["util", "exec", "--", "sh", "-c", "jj status && jj log"]
 inflight = ["log", "-r", "inflight"]
 # Forget finished workspaces and delete their folders (see jj-ws-done -h).
 ws-done = ["util", "exec", "--", "jj-ws-done"]
+# Fetch GitHub pull request heads as N@pr (see jj-pr-fetch -h).
+pr-fetch = ["util", "exec", "--", "jj-pr-fetch"]
