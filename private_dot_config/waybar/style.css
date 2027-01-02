@@ -48,6 +48,20 @@ window#waybar {
   padding: 0 6px;
 }
 
+/* OBS records, or its recording is paused */
+#custom-rec.recording {
+  background: #eb4d4b;
+  color: #ffffff;
+  font-weight: bold;
+  padding: 0 8px;
+}
+
+#custom-rec.paused {
+  background: #e0af68;
+  color: #000000;
+  padding: 0 8px;
+}
+
 /* Pack text tightly */
 #wireplumber,
 #memory,

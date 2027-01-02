@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Control OBS from sway and waybar: obs-ctl <obs-cmd arguments>
+# The port and the password come from OBS's own config, so the password is
+# stored only once.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/obs-studio/plugin_config/obs-websocket/config.json
+port=$(jq -r '.server_port' "$conf" 2>/dev/null)
+
+# obs-cmd retries for seconds when nothing listens, so look first.
+if ! (exec 3<>"/dev/tcp/127.0.0.1/${port:-4455}") 2>/dev/null; then
+    notify-send "OBS is not reachable" "Start OBS. In Tools > WebSocket Server Settings, the server must be on."
+    exit 1
+fi
+
+url=$(jq -r '"obsws://127.0.0.1:\(.server_port)/\(.server_password | @uri)"' "$conf")
+if ! out=$(OBS_WEBSOCKET_URL=$url obs-cmd "$@" 2>&1); then
+    notify-send "OBS refused: $*" "${out##*$'\n'}"
+    exit 1
+fi
+# Update the REC block now instead of at its next poll.
+pkill -RTMIN+12 waybar

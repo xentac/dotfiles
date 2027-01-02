@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The REC block in waybar. It asks OBS itself, so it cannot say that OBS
+# records when it doesn't. Empty text hides the block.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/obs-studio/plugin_config/obs-websocket/config.json
+port=$(jq -r '.server_port' "$conf" 2>/dev/null)
+if ! (exec 3<>"/dev/tcp/127.0.0.1/${port:-4455}") 2>/dev/null; then
+    echo '{"text":""}'
+    exit 0
+fi
+
+url=$(jq -r '"obsws://127.0.0.1:\(.server_port)/\(.server_password | @uri)"' "$conf")
+OBS_WEBSOCKET_URL=$url timeout 2 obs-cmd recording status 2>/dev/null | awk '
+    /Active:/   { active = $2 }
+    /Paused:/   { paused = $2 }
+    # 1m4s916ms -> 1m4s
+    /Timecode:/ { time = $2; sub(/[0-9]+ms.*$/, "", time); if (time == "") time = "0s" }
+    END {
+        if (active != "true") print "{\"text\":\"\"}"
+        else if (paused == "true") printf "{\"text\":\"PAUSED %s\",\"class\":\"paused\"}\n", time
+        else printf "{\"text\":\"● REC %s\",\"class\":\"recording\"}\n", time
+    }'

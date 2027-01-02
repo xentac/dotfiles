@@ -5,6 +5,7 @@
   "modules-left": ["sway/workspaces", "sway/mode", "sway/scratchpad"],
   "modules-center": [],
   "modules-right": [
+    "custom/rec",
     "wireplumber",
     "custom/sep",
     "memory",
@@ -35,6 +36,16 @@
     "signal": 11,
     "interval": 60,
     "format": "{}",
+    "tooltip": false,
+  },
+
+  // Shown only while OBS records. Click to stop.
+  "custom/rec": {
+    "exec": "$HOME/.local/bin/obs-rec-status",
+    "on-click": "$HOME/.local/bin/obs-ctl recording toggle",
+    "return-type": "json",
+    "signal": 12,
+    "interval": 2,
     "tooltip": false,
   },
 
