@@ -34,5 +34,14 @@ bindkey '^X^E' edit-command-line
 #alias vim=nvim
 #alias vimdiff="nvim -d"
 
+# Find the desktop's SSH agent when the variable is missing. Attaching to tmux
+# over mosh or ssh removes it, and ssh then asks for the passphrase each time.
+() {
+  local sock=${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh
+  if [[ -z $SSH_AUTH_SOCK && -S $sock ]]; then
+    export SSH_AUTH_SOCK=$sock
+  fi
+}
+
 # All of my remote terminals support truecolor
 [[ -z $COLORTERM ]] && export COLORTERM=truecolor
